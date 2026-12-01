@@ -33,8 +33,7 @@ update
 ======
 
 Updates Python dependencies to the latest compatible versions whose distribution
-files were uploaded to PyPI at least seven days ago. The ScyllaDB packages
-``sphinx-scylladb-theme`` and ``sphinx-multiversion-scylla`` are exempt.
+files were uploaded to PyPI at least seven days ago.
 Requires uv 0.13.5 or later.
 
 .. code:: console

@@ -9,7 +9,7 @@ How it works
 The workflow runs every Monday at 08:00 UTC and opens a pull request with the updated ``uv.lock`` after the vulnerability
 audit and documentation build pass.
 
-Updates skip PyPI files uploaded less than seven days ago, except for ``sphinx-scylladb-theme`` and ``sphinx-multiversion-scylla``.
+Updates skip PyPI files uploaded less than seven days ago.
 The seven-day window gives maintainers time to detect and remove compromised releases before they are selected for an update.
 
 Enable the workflow
@@ -19,8 +19,7 @@ Enable the workflow
    into ``.github/workflows/`` and adjust the Python version and docs paths.
 #. Enable **Allow GitHub Actions to create and approve pull requests** in the
    repository's Actions settings.
-#. Copy the ``UPDATE_EXCLUDE_NEWER`` variable and the ``update`` and ``audit``
-   targets from the theme's `docs/Makefile <https://github.com/scylladb/sphinx-scylladb-theme/blob/master/docs/Makefile>`_
+#. Copy the ``update`` and ``audit`` targets from the theme's `docs/Makefile <https://github.com/scylladb/sphinx-scylladb-theme/blob/master/docs/Makefile>`_
    into your project's ``docs/Makefile``.
 
 The workflow runs ``make -C docs update``, ``make -C docs audit``, and ``make -C docs test``.
