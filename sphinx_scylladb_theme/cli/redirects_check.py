@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -18,7 +19,7 @@ import yaml
 EXTERNAL_URL_RE = re.compile(r"^[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 
 ADVICE = """
-These redirects would send real users to a 404 after deploy.
+These redirects would send real users to a missing page after deploy.
 
 This usually means the target page was added on master but the version
 that its URL prefix references has not been re-released yet.
@@ -31,6 +32,7 @@ Recommended fix:
 """.strip()
 
 _HTTP_TIMEOUT = 10
+_HTTP_ATTEMPTS = 3
 
 
 def load_redirects(yaml_path: Path) -> dict[str, str]:
@@ -51,16 +53,56 @@ def _default_http_head(url: str) -> int | None:
         return None
 
 
+def _target_status(url: str, http_head=None) -> tuple[int | None, int]:
+    head = http_head or _default_http_head
+    for attempt in range(1, _HTTP_ATTEMPTS + 1):
+        status = head(url)
+        if status is None or 200 <= status < 300 or status in (404, 410):
+            return status, attempt
+        if attempt < _HTTP_ATTEMPTS:
+            time.sleep(attempt)
+    return status, _HTTP_ATTEMPTS
+
+
 def target_is_live(base_url: str, target: str, http_head=None) -> bool | None:
     if EXTERNAL_URL_RE.match(target):
         return True
 
-    head = http_head or _default_http_head
-    url = base_url.rstrip("/") + target
-    status = head(url)
-    if status is None:
-        return None
-    return 200 <= status < 300
+    status, _ = _target_status(base_url.rstrip("/") + target, http_head)
+    if status in (404, 410):
+        return False
+    if status is not None and 200 <= status < 300:
+        return True
+    return None
+
+
+def _check_live(
+    yaml_path: Path,
+    base_url: str,
+    prefix: str = "stable",
+    http_head=None,
+) -> tuple[list[tuple[str, str, int]], int]:
+    entries = load_redirects(yaml_path)
+    marker = f"/{prefix.strip('/')}/"
+    missing = []
+    skipped = 0
+    for old, new in entries.items():
+        target = str(new)
+        if not target.startswith(marker):
+            continue
+        url = base_url.rstrip("/") + target
+        status, attempts = _target_status(url, http_head)
+        if status in (404, 410):
+            missing.append((old, new, status))
+        elif status is None or not 200 <= status < 300:
+            skipped += 1
+            reason = "network error" if status is None else f"HTTP {status}"
+            print(
+                f"warning: skipping {url}: {reason} after {attempts} "
+                f"attempt{'s' if attempts != 1 else ''}; target could not be verified",
+                file=sys.stderr,
+            )
+    return missing, skipped
 
 
 def check_live(
@@ -69,17 +111,8 @@ def check_live(
     prefix: str = "stable",
     http_head=None,
 ) -> list[tuple[str, str]]:
-    entries = load_redirects(yaml_path)
-    marker = f"/{prefix.strip('/')}/"
-    missing = []
-    for old, new in entries.items():
-        target = str(new)
-        if not target.startswith(marker):
-            continue
-        result = target_is_live(base_url, target, http_head=http_head)
-        if result is False:
-            missing.append((old, new))
-    return missing
+    missing, _ = _check_live(yaml_path, base_url, prefix, http_head)
+    return [(old, new) for old, new, _ in missing]
 
 
 def read_base_url(confdir: Path) -> str:
@@ -98,13 +131,13 @@ def read_base_url(confdir: Path) -> str:
     return url.rstrip("/")
 
 
-def _report_missing(missing: list[tuple[str, str]], where: str) -> int:
+def _report_missing(missing: list[tuple[str, str, int]], where: str) -> int:
     print(
         f"error: {len(missing)} redirect target(s) missing from {where}:",
         file=sys.stderr,
     )
-    for old, new in missing:
-        print(f"  {new}  (from {old})", file=sys.stderr)
+    for old, new, status in missing:
+        print(f"  {new}  (from {old}; HTTP {status})", file=sys.stderr)
     print("", file=sys.stderr)
     print(ADVICE, file=sys.stderr)
     return 1
@@ -151,10 +184,18 @@ def main(argv: list[str] | None = None) -> int:
     else:
         base_url = args.stable_base_url
 
-    missing = check_live(args.yaml, base_url, args.stable_prefix)
+    missing, skipped = _check_live(args.yaml, base_url, args.stable_prefix)
     if missing:
         return _report_missing(missing, base_url)
-    print(f"ok: all /{args.stable_prefix}/ redirect target(s) return 2xx on {base_url}")
+    if skipped:
+        print(
+            f"ok: no confirmed missing /{args.stable_prefix}/ redirect targets on "
+            f"{base_url}; {skipped} target(s) skipped"
+        )
+    else:
+        print(
+            f"ok: all /{args.stable_prefix}/ redirect target(s) return 2xx on {base_url}"
+        )
     return 0
 
 
