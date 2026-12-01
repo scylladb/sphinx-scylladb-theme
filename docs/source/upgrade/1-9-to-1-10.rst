@@ -10,6 +10,7 @@ The theme version is displayed in the footer of the project's documentation site
 
 .. image:: version.png
 
+If your project theme's version is **>=1.9**, follow this guide to get the latest version.
 
 What's new in 1.10
 ------------------

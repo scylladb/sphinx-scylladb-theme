@@ -1,0 +1,57 @@
+Upgrading from 1.10 to 1.11
+===========================
+
+This guide explains how to upgrade the ScyllaDB Sphinx Theme from 1.10.x to 1.11.0.
+
+How to check your current theme version
+---------------------------------------
+
+The theme version is displayed in the footer of the project's documentation site.
+
+.. image:: version.png
+
+If your project theme's version is **>=1.10**, follow this guide to get the latest version.
+
+
+What's new in 1.11
+------------------
+
+See the :doc:`CHANGELOG <CHANGELOG>` for the full list of changes.
+
+Upgrade to version 1.11
+-----------------------
+
+#. Use **uv 0.13.5 or later** locally and in CI.
+
+#. In ``docs/pyproject.toml`` (or the root file if it manages your docs), set the theme dependency to
+   ``sphinx-scylladb-theme>=1.11.0,<1.12``. Preserve other dependencies and existing ``[tool.uv]`` settings when adding:
+
+   .. code-block:: toml
+
+      [tool.uv]
+      exclude-newer = "7 days"
+
+#. From that file's directory, update the lockfile:
+
+   .. code-block:: console
+
+      uv lock --upgrade-package sphinx-scylladb-theme
+      uv sync
+
+#. Update both ``scylladb/sphinx-scylladb-theme/.github/actions/docs-report@...`` references
+   in your PR build and report workflows to the 1.11.0 release commit. Preserve custom build steps.
+
+#. From the repository root, build and preview, then commit your changes including ``uv.lock``:
+
+   .. code-block:: console
+
+      make -C docs test
+      make -C docs preview
+
+   For multiversion sites, also run ``make -C docs multiversion``.
+
+Weekly dependency updates (optional)
+------------------------------------
+
+Copy the latest version of `docs-dependencies.yaml <https://github.com/scylladb/sphinx-scylladb-theme/blob/master/.github/workflows/docs-dependencies.yaml>`_
+into your repository's ``.github/workflows/`` directory, preserving project-specific paths.
