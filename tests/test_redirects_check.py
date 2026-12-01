@@ -94,9 +94,11 @@ def test_target_is_live_404_false():
     assert target_is_live("https://x", "/stable/gone.html", http_head=http) is False
 
 
-def test_target_is_live_network_error_none():
+def test_target_is_live_network_error_none(retry_delays):
     http = FakeHTTP({"https://x/stable/foo.html": None})
     assert target_is_live("https://x", "/stable/foo.html", http_head=http) is None
+    assert len(http.calls) == 1
+    assert retry_delays == []
 
 
 def test_target_is_live_external_url_skipped():
@@ -160,3 +162,124 @@ def test_check_live_empty_yaml(tmp_path):
     yaml_path = tmp_path / "redirects.yaml"
     yaml_path.write_text("")
     assert check_live(yaml_path, "https://x", http_head=FakeHTTP({})) == []
+
+
+@pytest.fixture(autouse=True)
+def retry_delays(monkeypatch):
+    delays = []
+    monkeypatch.setattr("time.sleep", delays.append)
+    return delays
+
+
+@pytest.mark.parametrize("status", [403, 429, 500, 502, 503, 301])
+def test_uncertain_target_retries_then_skips(status, retry_delays):
+    http = FakeHTTP({"https://x/stable/foo.html": status})
+    assert target_is_live("https://x", "/stable/foo.html", http_head=http) is None
+    assert http.calls == ["https://x/stable/foo.html"] * 3
+    assert retry_delays == [1, 2]
+
+
+@pytest.mark.parametrize("statuses", [[503, 200], [429, 503, 204]])
+def test_target_recovers_after_retry(statuses, retry_delays):
+    responses = iter(statuses)
+    calls = []
+
+    def head(url):
+        calls.append(url)
+        return next(responses)
+
+    assert target_is_live("https://x", "/stable/foo.html", http_head=head) is True
+    assert len(calls) == len(statuses)
+    assert retry_delays == [1, 2][: len(statuses) - 1]
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_missing_target_does_not_retry(status, retry_delays):
+    http = FakeHTTP({"https://x/stable/foo.html": status})
+    assert target_is_live("https://x", "/stable/foo.html", http_head=http) is False
+    assert len(http.calls) == 1
+    assert retry_delays == []
+
+
+@pytest.mark.parametrize("status", [403, 429, 503, None])
+def test_cli_warns_and_does_not_claim_skipped_targets_are_live(
+    tmp_path, monkeypatch, capsys, status, retry_delays
+):
+    from sphinx_scylladb_theme.cli import redirects_check
+
+    yaml_path = tmp_path / "redirects.yaml"
+    yaml_path.write_text("/old: /stable/uncertain.html\n/live: /stable/live.html\n")
+    http = FakeHTTP(
+        {"https://x/stable/uncertain.html": status, "https://x/stable/live.html": 200}
+    )
+    monkeypatch.setattr(redirects_check, "_default_http_head", http)
+    assert main(["--yaml", str(yaml_path), "--stable-base-url", "https://x"]) == 0
+    output = capsys.readouterr()
+    assert "warning:" in output.err
+    assert "/stable/uncertain.html" in output.err
+    assert (f"HTTP {status}" if status is not None else "network error") in output.err
+    assert ("3 attempts" if status is not None else "1 attempt") in output.err
+    assert "1 target(s) skipped" in output.out
+    assert "all /stable/ redirect target(s) return 2xx" not in output.out
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_cli_missing_target_reports_http_status(tmp_path, monkeypatch, capsys, status):
+    from sphinx_scylladb_theme.cli import redirects_check
+
+    yaml_path = tmp_path / "redirects.yaml"
+    yaml_path.write_text("/old: /stable/gone.html\n")
+    monkeypatch.setattr(
+        redirects_check,
+        "_default_http_head",
+        FakeHTTP({"https://x/stable/gone.html": status}),
+    )
+    assert main(["--yaml", str(yaml_path), "--stable-base-url", "https://x"]) == 1
+    output = capsys.readouterr()
+    assert f"HTTP {status}" in output.err
+    assert "/stable/gone.html" in output.err
+    assert not output.out
+
+
+def test_cli_recovered_target_reports_success(tmp_path, monkeypatch, capsys):
+    from sphinx_scylladb_theme.cli import redirects_check
+
+    yaml_path = tmp_path / "redirects.yaml"
+    yaml_path.write_text("/old: /stable/live.html\n")
+    statuses = iter([503, 200])
+    monkeypatch.setattr(
+        redirects_check, "_default_http_head", lambda url: next(statuses)
+    )
+    assert main(["--yaml", str(yaml_path), "--stable-base-url", "https://x"]) == 0
+    output = capsys.readouterr()
+    assert "return 2xx" in output.out
+    assert not output.err
+
+
+@pytest.mark.parametrize("terminal", [404, 410, None])
+def test_retry_stops_on_missing_or_network_error(terminal, retry_delays):
+    responses = iter([503, terminal])
+    expected = None if terminal is None else False
+    assert (
+        target_is_live(
+            "https://x", "/stable/foo.html", http_head=lambda url: next(responses)
+        )
+        is expected
+    )
+    assert retry_delays == [1]
+
+
+@pytest.mark.parametrize("error_type", [TimeoutError, ConnectionError])
+def test_network_exception_is_skipped_without_retry(
+    monkeypatch, retry_delays, error_type
+):
+    calls = []
+
+    def fail(request, timeout):
+        calls.append(request.full_url)
+        raise error_type("network unavailable")
+
+    monkeypatch.setattr("urllib.request.urlopen", fail)
+    assert target_is_live("https://x", "/stable/foo.html") is None
+    assert calls == ["https://x/stable/foo.html"]
+    assert retry_delays == []
