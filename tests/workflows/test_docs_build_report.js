@@ -12,7 +12,8 @@ const run = {
 };
 
 function fixture({ previous, success = false, newer = false, attempt = false,
-  stale = false, closed = false, fork = false, unavailable = false } = {}) {
+  stale = false, closed = false, fork = false, unavailable = false,
+  jobs = [{ id: 88, name: 'build', steps: [{ name: 'Test docs', conclusion: 'failure' }] }] } = {}) {
   const current = { ...run, conclusion: success ? 'success' : 'failure',
     pull_requests: fork ? [] : run.pull_requests };
   const calls = [];
@@ -28,7 +29,8 @@ function fixture({ previous, success = false, newer = false, attempt = false,
         listWorkflowRuns: async () => ({ data: { workflow_runs: [{ ...current,
           id: newer ? 124 : current.id, run_attempt: attempt ? 2 : 1 }] } }),
         listJobsForWorkflowRunAttempt() {},
-        downloadJobLogsForWorkflowRun: async () => {
+        downloadJobLogsForWorkflowRun: async ({ job_id }) => {
+          assert.equal(job_id, 88);
           if (unavailable) throw new Error('Expired logs');
           return { data: "2026-10-09T10:00:00.000Z docs/network.md: WARNING: document isn't included in any toctree [toc.not_included]\n" };
         },
@@ -47,7 +49,7 @@ function fixture({ previous, success = false, newer = false, attempt = false,
       }
       if (method === github.rest.actions.listJobsForWorkflowRunAttempt) {
         assert.equal(args.attempt_number, 1);
-        return [{ id: 88, name: 'build', steps: [{ name: 'Test docs', conclusion: 'failure' }] }];
+        return jobs;
       }
       return previous ? [{ id: 99, user: { login: 'github-actions[bot]' },
         body: '<!-- docs-build-report -->\nOld failure' }] : [];
@@ -170,6 +172,44 @@ for (const extension of ['yaml', 'yml']) {
     }
   });
 }
+
+for (const name of ['build', 'build / build', 'docs / validate / build']) {
+  test(`${name} job failures include their build diagnostics`, async () => {
+    const data = fixture({ jobs: [
+      { id: 87, name: 'build / deploy', steps: [] },
+      { id: 88, name, steps: [{ name: 'Test docs', conclusion: 'failure' }] },
+    ] });
+    await reportPullRequest(data);
+    assert.equal(data.calls.length, 1);
+    assert.match(data.calls[0].create.body, /Failed step: Test docs/);
+    assert.match(data.calls[0].create.body, /docs\/network.md: WARNING: document isn't included/);
+  });
+}
+
+test('inline build diagnostics take precedence over other reusable jobs', async () => {
+  const data = fixture({ jobs: [
+    { id: 87, name: 'other / build', steps: [] },
+    { id: 88, name: 'build', steps: [{ name: 'Test docs', conclusion: 'failure' }] },
+  ] });
+  await reportPullRequest(data);
+  assert.match(data.calls[0].create.body, /Failed step: Test docs/);
+  assert.match(data.calls[0].create.body, /docs\/network.md: WARNING: document isn't included/);
+});
+
+test('jobs without a build leaf do not supply documentation diagnostics', async () => {
+  const data = fixture({ jobs: [
+    { id: 87, name: 'build / deploy', steps: [] },
+    { id: 89, name: 'rebuild', steps: [] },
+  ] });
+  let downloads = 0;
+  data.github.rest.actions.downloadJobLogsForWorkflowRun = async () => {
+    downloads++;
+    return { data: 'ERROR: unrelated failure' };
+  };
+  await reportPullRequest(data);
+  assert.equal(downloads, 0);
+  assert.match(data.calls[0].create.body, /No documentation diagnostics were captured/);
+});
 
 test('subsequent failures update the existing report', async () => {
   const data = fixture({ previous: true });
