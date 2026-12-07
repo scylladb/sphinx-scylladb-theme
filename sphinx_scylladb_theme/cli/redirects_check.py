@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -31,6 +32,8 @@ Recommended fix:
 """.strip()
 
 _HTTP_TIMEOUT = 10
+_ATTEMPTS = 3
+_RETRY_DELAY = 2
 
 
 def load_redirects(yaml_path: Path) -> dict[str, str]:
@@ -51,16 +54,36 @@ def _default_http_head(url: str) -> int | None:
         return None
 
 
-def target_is_live(base_url: str, target: str, http_head=None) -> bool | None:
+def target_is_live(
+    base_url: str,
+    target: str,
+    http_head=None,
+    attempts: int = _ATTEMPTS,
+    sleep=time.sleep,
+) -> bool | None:
+    """Returns True if the target responds 2xx, False if it does not,
+    or None if the result is inconclusive.
+
+    A single bad response from the live site must not fail the build,
+    so a non-2xx response is retried before the target is reported
+    missing. A 5xx (or 429) response that persists through every retry
+    is a server problem, not a missing page, so it is inconclusive.
+    """
     if EXTERNAL_URL_RE.match(target):
         return True
 
     head = http_head or _default_http_head
     url = base_url.rstrip("/") + target
-    status = head(url)
-    if status is None:
+    status = None
+    for attempt in range(attempts):
+        if attempt:
+            sleep(_RETRY_DELAY)
+        status = head(url)
+        if status is not None and 200 <= status < 300:
+            return True
+    if status is None or status == 429 or status >= 500:
         return None
-    return 200 <= status < 300
+    return False
 
 
 def check_live(
@@ -68,6 +91,7 @@ def check_live(
     base_url: str,
     prefix: str = "stable",
     http_head=None,
+    sleep=time.sleep,
 ) -> list[tuple[str, str]]:
     entries = load_redirects(yaml_path)
     marker = f"/{prefix.strip('/')}/"
@@ -76,7 +100,7 @@ def check_live(
         target = str(new)
         if not target.startswith(marker):
             continue
-        result = target_is_live(base_url, target, http_head=http_head)
+        result = target_is_live(base_url, target, http_head=http_head, sleep=sleep)
         if result is False:
             missing.append((old, new))
     return missing
