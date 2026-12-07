@@ -194,11 +194,23 @@ def test_target_recovers_after_retry(statuses, retry_delays):
 
 
 @pytest.mark.parametrize("status", [404, 410])
-def test_missing_target_does_not_retry(status, retry_delays):
+def test_missing_target_retries_then_fails(status, retry_delays):
     http = FakeHTTP({"https://x/stable/foo.html": status})
     assert target_is_live("https://x", "/stable/foo.html", http_head=http) is False
-    assert len(http.calls) == 1
-    assert retry_delays == []
+    assert http.calls == ["https://x/stable/foo.html"] * 3
+    assert retry_delays == [1, 2]
+
+
+@pytest.mark.parametrize("statuses", [[404, 200], [410, 204]])
+def test_brief_missing_response_recovers(statuses, retry_delays):
+    responses = iter(statuses)
+    assert (
+        target_is_live(
+            "https://x", "/stable/foo.html", http_head=lambda url: next(responses)
+        )
+        is True
+    )
+    assert retry_delays == [1]
 
 
 @pytest.mark.parametrize("status", [403, 429, 503, None])
@@ -236,7 +248,7 @@ def test_cli_missing_target_reports_http_status(tmp_path, monkeypatch, capsys, s
     )
     assert main(["--yaml", str(yaml_path), "--stable-base-url", "https://x"]) == 1
     output = capsys.readouterr()
-    assert f"HTTP {status}" in output.err
+    assert f"HTTP {status} after 3 attempts" in output.err
     assert "/stable/gone.html" in output.err
     assert not output.out
 
@@ -256,17 +268,25 @@ def test_cli_recovered_target_reports_success(tmp_path, monkeypatch, capsys):
     assert not output.err
 
 
-@pytest.mark.parametrize("terminal", [404, 410, None])
-def test_retry_stops_on_missing_or_network_error(terminal, retry_delays):
-    responses = iter([503, terminal])
-    expected = None if terminal is None else False
+@pytest.mark.parametrize(
+    ("statuses", "expected", "delays"),
+    [
+        ([503, 404, 404], False, [1, 2]),
+        ([503, 410, 410], False, [1, 2]),
+        ([503, None], None, [1]),
+    ],
+)
+def test_retry_stops_on_missing_or_network_error(
+    statuses, expected, delays, retry_delays
+):
+    responses = iter(statuses)
     assert (
         target_is_live(
             "https://x", "/stable/foo.html", http_head=lambda url: next(responses)
         )
         is expected
     )
-    assert retry_delays == [1]
+    assert retry_delays == delays
 
 
 @pytest.mark.parametrize("error_type", [TimeoutError, ConnectionError])

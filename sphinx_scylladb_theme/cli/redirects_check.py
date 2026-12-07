@@ -33,6 +33,7 @@ Recommended fix:
 
 _HTTP_TIMEOUT = 10
 _HTTP_ATTEMPTS = 3
+_MISSING_STATUSES = (404, 410)
 
 
 def load_redirects(yaml_path: Path) -> dict[str, str]:
@@ -55,9 +56,11 @@ def _default_http_head(url: str) -> int | None:
 
 def _target_status(url: str, http_head=None) -> tuple[int | None, int]:
     head = http_head or _default_http_head
+    # Retry every HTTP error, 404 included: the site can briefly return
+    # an error for a live page, for example during a deploy.
     for attempt in range(1, _HTTP_ATTEMPTS + 1):
         status = head(url)
-        if status is None or 200 <= status < 300 or status in (404, 410):
+        if status is None or 200 <= status < 300:
             return status, attempt
         if attempt < _HTTP_ATTEMPTS:
             time.sleep(attempt)
@@ -69,7 +72,7 @@ def target_is_live(base_url: str, target: str, http_head=None) -> bool | None:
         return True
 
     status, _ = _target_status(base_url.rstrip("/") + target, http_head)
-    if status in (404, 410):
+    if status in _MISSING_STATUSES:
         return False
     if status is not None and 200 <= status < 300:
         return True
@@ -81,7 +84,7 @@ def _check_live(
     base_url: str,
     prefix: str = "stable",
     http_head=None,
-) -> tuple[list[tuple[str, str, int]], int]:
+) -> tuple[list[tuple[str, str, int, int]], int]:
     entries = load_redirects(yaml_path)
     marker = f"/{prefix.strip('/')}/"
     missing = []
@@ -92,8 +95,8 @@ def _check_live(
             continue
         url = base_url.rstrip("/") + target
         status, attempts = _target_status(url, http_head)
-        if status in (404, 410):
-            missing.append((old, new, status))
+        if status in _MISSING_STATUSES:
+            missing.append((old, new, status, attempts))
         elif status is None or not 200 <= status < 300:
             skipped += 1
             reason = "network error" if status is None else f"HTTP {status}"
@@ -112,7 +115,7 @@ def check_live(
     http_head=None,
 ) -> list[tuple[str, str]]:
     missing, _ = _check_live(yaml_path, base_url, prefix, http_head)
-    return [(old, new) for old, new, _ in missing]
+    return [(old, new) for old, new, _, _ in missing]
 
 
 def read_base_url(confdir: Path) -> str:
@@ -131,13 +134,17 @@ def read_base_url(confdir: Path) -> str:
     return url.rstrip("/")
 
 
-def _report_missing(missing: list[tuple[str, str, int]], where: str) -> int:
+def _report_missing(missing: list[tuple[str, str, int, int]], where: str) -> int:
     print(
         f"error: {len(missing)} redirect target(s) missing from {where}:",
         file=sys.stderr,
     )
-    for old, new, status in missing:
-        print(f"  {new}  (from {old}; HTTP {status})", file=sys.stderr)
+    for old, new, status, attempts in missing:
+        print(
+            f"  {new}  (from {old}; HTTP {status} after {attempts} "
+            f"attempt{'s' if attempts != 1 else ''})",
+            file=sys.stderr,
+        )
     print("", file=sys.stderr)
     print(ADVICE, file=sys.stderr)
     return 1
