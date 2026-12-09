@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Documentation dependency updates skip PyPI files uploaded less than seven days ago, except for ScyllaDB's own packages. Manual workflow runs can bypass the cooldown. Updates must pass a vulnerability audit before an update PR is opened.
+- Documentation dependency updates skip PyPI files uploaded less than seven days ago. Manual workflow runs can bypass the cooldown. Updates must pass a vulnerability audit before an update PR is opened.
 
 ## 1.10.0 - 22 October 2026
 
