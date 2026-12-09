@@ -114,7 +114,8 @@ async function readBuildDiagnostics({ github, repository, run, core }) {
   const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
     ...repository, run_id: run.id, attempt_number: run.run_attempt, per_page: 100,
   });
-  const build = jobs.find(job => job.name === 'build');
+  const build = jobs.find(job => job.name === 'build')
+    || jobs.find(job => job.name.endsWith(' / build'));
   if (!build) return '';
   const failed = (build.steps || []).find(step => step.conclusion === 'failure');
   const prefix = failed ? `Failed step: ${failed.name}\n\n` : '';
