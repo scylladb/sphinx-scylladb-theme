@@ -23,8 +23,6 @@ jobs:
     # Manual runs must use the default branch, just like scheduled runs.
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
-    env:
-      UPDATE_EXCLUDE_NEWER: ${{ inputs.allow_recent_releases && 'false' || '7 days' }}
     outputs:
       changed: ${{ steps.lockfile.outputs.changed }}
       lockfile: ${{ steps.lockfile.outputs.path }}
@@ -42,7 +40,11 @@ jobs:
           python-version: '3.12'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Allow recent dependency releases
+        if: inputs.allow_recent_releases
+        run: echo "UV_EXCLUDE_NEWER=false" >> "$GITHUB_ENV"
 
       - name: Update docs dependencies to latest compatible versions
         run: make -C docs update
@@ -163,8 +165,7 @@ jobs:
             Updates the Python dependencies used to build the docs to the latest
             versions allowed by the project's `pyproject.toml`.
 
-            By default, PyPI files uploaded less than seven days ago are skipped,
-            except for sphinx-scylladb-theme and sphinx-multiversion-scylla.
+            By default, PyPI files uploaded less than seven days ago are skipped.
             Seven-day minimum age waived for this run: **${{ inputs.allow_recent_releases || false }}**.
             The lockfile passed a vulnerability audit and the docs build.
 
@@ -190,7 +191,7 @@ jobs:
           expected_head=$(git rev-parse --verify "refs/remotes/origin/$PR_BRANCH" 2>/dev/null || true)
           git switch -c "$PR_BRANCH"
           git add -- "$LOCKFILE"
-          git commit -m "chore(docs): update dependencies"
+          git commit -m "chore(docs): update dependencies" -m "$PR_BODY"
           git push --force-with-lease="refs/heads/$PR_BRANCH:$expected_head" \
             origin "HEAD:refs/heads/$PR_BRANCH"
 

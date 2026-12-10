@@ -42,6 +42,9 @@ dev = [
     "pre-commit>=4.5.0",
 ]
 
+[tool.uv]
+exclude-newer = "7 days"
+
 [project.scripts]
 scylla-check-redirects = "sphinx_scylladb_theme.cli.redirects_check:main"
 
