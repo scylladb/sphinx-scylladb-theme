@@ -5,11 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 1.11.0 - Unreleased
+
+### Added
+
+- [#1789](https://github.com/scylladb/sphinx-scylladb-theme/pull/1789): Added the ScyllaDB agent skills installation command to the hidden note for AI agents on documentation pages when `llms_txt_enabled` is enabled.
+- [#1815](https://github.com/scylladb/sphinx-scylladb-theme/pull/1815): Linked every documentation page and every project's `llms.txt` to the index of all ScyllaDB documentation projects at https://docs.scylladb.com/llms.txt. Set the `llms_txt_hub_url` theme option to `""` to remove the link.
 
 ### Changed
 
-- Documentation dependency updates skip PyPI files uploaded less than seven days ago. Manual workflow runs can bypass the cooldown. Updates must pass a vulnerability audit before an update PR is opened.
+- [#1809](https://github.com/scylladb/sphinx-scylladb-theme/pull/1809): Updated colors, typography, landing-page cards, navigation, and icons to match the ScyllaDB Design System. Bundled Roboto Flex and Roboto Mono fonts replace Google Fonts requests.
+- [#1809](https://github.com/scylladb/sphinx-scylladb-theme/pull/1809): Restyled tabs, labels, chevrons, and breadcrumbs. Combined search and **Ask AI** into one control in the header, side navigation, and hero box. Existing search and chat behavior is unchanged.
+- [#1802](https://github.com/scylladb/sphinx-scylladb-theme/pull/1802): Added a seven-day delay and a manual override to the optional documentation dependency update workflow. Updates must pass a vulnerability audit and documentation build before the workflow opens a pull request.
+- [#1824](https://github.com/scylladb/sphinx-scylladb-theme/pull/1824): Moved the seven-day delay into uv project configuration and the documentation project template so it also applies to Renovate and transitive dependencies. Removed the ScyllaDB package exemptions. Manual workflow runs can still bypass the delay.
+- Updated Python documentation and test dependencies, GitHub Actions, and the JavaScript frontend toolchain.
+
+### Fixed
+
+- [#1792](https://github.com/scylladb/sphinx-scylladb-theme/pull/1792): Raised the setuptools requirement to `>=84.1.0,<85.0.0`. Downstream projects must refresh their lockfiles when upgrading the theme.
+- [#1821](https://github.com/scylladb/sphinx-scylladb-theme/pull/1821): Fixed missing documentation diagnostics in pull request comments for reusable build workflows, including nested workflow calls.
+- [#1823](https://github.com/scylladb/sphinx-scylladb-theme/pull/1823): Fixed false failures in `scylla-check-redirects` by treating only HTTP 404 and 410 as missing targets. Other HTTP failures are retried up to three attempts, then skipped with a warning. Diagnostics include HTTP status codes and distinguish skipped targets from verified ones.
+- [#1825](https://github.com/scylladb/sphinx-scylladb-theme/pull/1825): Preserved the dependency update pull request description in the bot's commit message so the context remains in Git history after merging.
+
+For migration steps, see :doc:`Upgrading from 1.10 to 1.11 <1-10-to-1-11>`.
 
 ## 1.10.0 - 22 October 2026
 
