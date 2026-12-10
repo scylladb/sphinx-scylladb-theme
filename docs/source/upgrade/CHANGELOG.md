@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - [#1789](https://github.com/scylladb/sphinx-scylladb-theme/pull/1789): Added the ScyllaDB agent skills installation command to the hidden note for AI agents on documentation pages when `llms_txt_enabled` is enabled.
+- [#1815](https://github.com/scylladb/sphinx-scylladb-theme/pull/1815): Linked every documentation page and every project's `llms.txt` to the index of all ScyllaDB documentation projects at https://docs.scylladb.com/llms.txt. Set the `llms_txt_hub_url` theme option to `""` to remove the link.
 
 ### Changed
 
