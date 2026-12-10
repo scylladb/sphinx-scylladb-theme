@@ -14,12 +14,12 @@ sys.path.insert(0, os.path.abspath("."))
 # Builds documentation for the following tags and branches.
 TAGS = []
 BRANCHES = [
+    "branch-1.11",
     "branch-1.10",
-    "branch-1.9",
     "master",
 ]
 # Sets the latest version.
-LATEST_VERSION = "branch-1.10"
+LATEST_VERSION = "branch-1.11"
 # Set which versions are not released yet.
 UNSTABLE_VERSIONS = ["master"]
 # Set which versions are deprecated
