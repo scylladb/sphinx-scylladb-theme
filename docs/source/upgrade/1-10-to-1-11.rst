@@ -55,7 +55,3 @@ Weekly dependency updates (optional)
 
 Copy the latest version of `docs-dependencies.yaml <https://github.com/scylladb/sphinx-scylladb-theme/blob/master/.github/workflows/docs-dependencies.yaml>`_
 into your repository's ``.github/workflows/`` directory, preserving project-specific paths.
-
-If you copied the workflow before December 11, 2026, copy it again. Earlier versions offered a manual option to allow
-releases uploaded less than seven days ago, which produced lockfiles that a later ``uv sync`` reverted.
-To take an urgent release, see :doc:`../configuration/dependency-updates`.
