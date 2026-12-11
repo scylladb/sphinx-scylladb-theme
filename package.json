@@ -27,7 +27,7 @@
     "jquery": "^3.7.1",
     "mini-css-extract-plugin": "^2.10.2",
     "postcss-loader": "^8.2.2",
-    "postcss-preset-env": "^11.6.2",
+    "postcss-preset-env": "^11.6.3",
     "sass": "^1.108.2",
     "sass-loader": "^17.1.0",
     "webpack": "^5.112.2",
