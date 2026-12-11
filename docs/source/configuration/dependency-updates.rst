@@ -30,6 +30,4 @@ Run an update manually
 
 #. Open **Actions > Docs / Update dependencies > Run workflow** in your repository.
 #. Select the repository's default branch.
-#. Run the workflow with the checkbox left unchecked to keep the seven-day window.
-
-To take an urgent release immediately, select **Allow dependency releases uploaded less than seven days ago** before running the workflow.
+#. Run the workflow.
