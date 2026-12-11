@@ -85,4 +85,4 @@ Weekly dependency updates (optional)
 ------------------------------------
 
 For projects without Renovate configured, the optional weekly workflow can keep documentation dependencies up to date.
-See :doc:`../configuration/dependency-updates` to enable it, run updates manually, and allow recent releases when needed.
+See :doc:`../configuration/dependency-updates` to enable it, run updates manually, and take urgent releases when needed.

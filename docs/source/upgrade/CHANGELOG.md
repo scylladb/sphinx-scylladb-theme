@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.11.1 - Unreleased
+
+### Fixed
+
+- [#1844](https://github.com/scylladb/sphinx-scylladb-theme/pull/1844): Removed the manual option to allow recent releases from the optional documentation dependency update workflow. The lockfiles it produced did not match the project's seven-day delay, so a later `uv sync` reverted them. To take an urgent release, exempt the package with `exclude-newer-package` in `pyproject.toml`.
+
 ## 1.11.0 - Unreleased
 
 ### Added
