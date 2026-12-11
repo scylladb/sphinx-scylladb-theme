@@ -5,13 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 1.11.1 - Unreleased
+## 1.11.1 - 11 December 2026
 
 ### Fixed
 
 - [#1845](https://github.com/scylladb/sphinx-scylladb-theme/pull/1845): Fixed links in the body of documentation pages not opening when tapped on iPhone and iPad, a regression in 1.11.0. Paragraphs and headings no longer use `text-rendering: optimizeLegibility`, which made Safari and other WebKit browsers lay out inline elements with no height when combined with the Roboto Flex variable font.
 
-## 1.11.0 - Unreleased
+## 1.11.0 - 10 December 2026
 
 ### Added
 
