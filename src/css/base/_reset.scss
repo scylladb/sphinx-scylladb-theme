@@ -16,6 +16,20 @@ body {
   flex-direction: column;
 }
 
+// Foundation sets `text-rendering: optimizeLegibility` on paragraphs and
+// headings. Combined with a variable font instance (Roboto Flex with
+// font-variation-settings), WebKit gives inline elements such as links a
+// zero-height box, so taps on links miss them on iOS.
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  text-rendering: auto;
+}
+
 *,
 *:before,
 *:after {
