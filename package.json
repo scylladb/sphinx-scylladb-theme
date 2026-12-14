@@ -24,7 +24,7 @@
     "eslint-webpack-plugin": "^6.0.0",
     "foundation-sites": "^6.9.0",
     "globals": "^17.15.0",
-    "jquery": "^3.7.1",
+    "jquery": "^4.1.0",
     "mini-css-extract-plugin": "^2.10.2",
     "postcss-loader": "^8.2.2",
     "postcss-preset-env": "^11.6.3",
