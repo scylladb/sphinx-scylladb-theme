@@ -32,6 +32,8 @@ The toolchain provides the following workflows under the directory ``.github/wor
       - Builds the docs for pull requests and shows warnings and errors in the Actions summary and at the end of the build log.
     * - ``docs-pr-report.yaml``
       - Reports warnings and errors in a pull request comment. Removes the comment when the build passes.
+    * - ``docs-pr-audit.yaml``
+      - Checks the docs dependencies of pull requests for known vulnerabilities. Requires the ``audit`` target in ``docs/Makefile``. See :ref:`Audit pull requests <docs-pr-audit>`.
 
 .. caution:: If you modify these workflows in your repository, you will need to maintain the changes. So instead, we recommend you to open an issue in the `sphinx-scylladb-theme repository <https://github.com/scylladb/sphinx-scylladb-theme>`_ so that all projects can benefit from the improvements you made.
 
@@ -50,6 +52,7 @@ To install the workflows:
           |   |   ├── docs-pages.yaml
           |   |   ├── docs-pr.yaml
           |   |   ├── docs-pr-report.yaml
+          |   |   ├── docs-pr-audit.yaml
 
 #. If the default branch is not ``master`` or the docs are not located under the ``docs`` folder, modify the workflows to align with the project configuration. For example:
 
