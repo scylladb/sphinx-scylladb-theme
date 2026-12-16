@@ -1,0 +1,58 @@
+name: "Docs / Audit PR dependencies"
+# For more information,
+# see https://sphinx-theme.scylladb.com/master/configuration/dependency-updates.html
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "docs/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/docs-pr-audit.yaml"
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Audit dependencies for known vulnerabilities
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/docs-audit.log"
+          if make -C docs audit 2>&1 | tee "$log"; then
+            exit 0
+          fi
+
+          {
+            echo "### Docs dependency audit failed"
+            echo
+            echo "Usually, a Python package used to build the docs has a known vulnerability, or \`uv.lock\` is out of date."
+            echo "Unless this pull request changes the docs dependencies, it did not cause the failure."
+            echo
+            echo "- If the default branch already has the fix, update this branch."
+            echo "- If the log below shows a network error, re-run this check."
+            echo "- Otherwise, see [how to fix a failed audit](https://sphinx-theme.scylladb.com/master/configuration/dependency-updates.html#fix-a-failed-audit)."
+            echo
+            echo '~~~text'
+            cat "$log"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=Docs dependency audit failed::Usually, a docs dependency has a known vulnerability or uv.lock is out of date. The job summary shows the cause and how to fix it."
+          exit 1

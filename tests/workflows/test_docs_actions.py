@@ -48,6 +48,65 @@ def test_build_preserves_failure_and_logs_output(tmp_path):
     assert "ERROR: build failed" in (tmp_path / "docs-build.log").read_text()
 
 
+def test_audit_runs_pull_request_code_without_write_access():
+    workflow = yaml.safe_load(
+        (REPOSITORY / ".github/workflows/docs-pr-audit.yaml").read_text()
+    )
+    # PyYAML reads the `on` key as True.
+    assert list(workflow[True]) == ["pull_request"]
+    assert workflow["permissions"] == {"contents": "read"}
+    assert "permissions" not in workflow["jobs"]["audit"]
+
+
+@pytest.mark.parametrize(
+    "output, make_exit_code, expected_exit_code",
+    [
+        ("Found no known vulnerabilities", 0, 0),
+        ("setuptools 83.0.0 has 1 known vulnerability", 2, 1),
+        ("error: The lockfile at `uv.lock` needs to be updated", 2, 1),
+    ],
+    ids=["clean", "vulnerable", "outdated-lockfile"],
+)
+def test_audit_fails_the_check_and_explains_why(
+    tmp_path, output, make_exit_code, expected_exit_code
+):
+    workflow = yaml.safe_load(
+        (REPOSITORY / ".github/workflows/docs-pr-audit.yaml").read_text()
+    )
+    step = workflow["jobs"]["audit"]["steps"][-1]
+    assert step["shell"] == "bash"
+    make = tmp_path / "make"
+    make.write_text(
+        "#!/bin/sh\n"
+        '[ "$*" = "-C docs audit" ] || exit 97\n'
+        f"echo '{output}' >&2\n"
+        f"exit {make_exit_code}\n"
+    )
+    make.chmod(0o755)
+    summary = tmp_path / "summary.md"
+    summary.touch()
+    result = subprocess.run(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]],
+        env={
+            **os.environ,
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+            "RUNNER_TEMP": str(tmp_path),
+            "GITHUB_STEP_SUMMARY": str(summary),
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == expected_exit_code
+    assert output in result.stdout
+    if expected_exit_code == 0:
+        assert summary.read_text() == ""
+        assert "::error" not in result.stdout
+    else:
+        assert f"~~~text\n{output}\n~~~\n" in summary.read_text()
+        assert "how to fix a failed audit" in summary.read_text()
+        assert "::error title=Docs dependency audit failed::" in result.stdout
+
+
 @pytest.mark.parametrize("event_name", ["pull_request", "workflow_run"])
 def test_report_loads_bundled_helper_outside_the_callers_checkout(tmp_path, event_name):
     directory, action = read_action("docs-report")
